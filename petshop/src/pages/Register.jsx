@@ -1,28 +1,63 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import "./AuthPages.css";
 
-function Register({ darkMode, language, onLogin }) {
+const API = "http://localhost:5000/api";
+
+function Register({ darkMode, language, onLogin, user }) {
   const [name, setName]         = useState("");
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm]   = useState("");
   const [error, setError]       = useState("");
+  const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
+  const justRegistered = useRef(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (user && !justRegistered.current) {
+      navigate("/account", { replace: true });
+    }
+  }, [user]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+
     if (password !== confirm) {
       setError(language === "ro" ? "Parolele nu coincid." : "Passwords do not match.");
       return;
     }
-    if (password.length < 4) {
-      setError(language === "ro" ? "Parola trebuie să aibă minim 4 caractere." : "Password must be at least 4 characters.");
+    if (password.length < 6) {
+      setError(language === "ro" ? "Parola trebuie să aibă minim 6 caractere." : "Password must be at least 6 characters.");
       return;
     }
-    // Simulăm înregistrarea — logăm direct userul
-    onLogin({ name, email });
-    navigate("/");
+
+    setLoading(true);
+
+    try {
+      const res = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name, email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Eroare la înregistrare.");
+        setLoading(false);
+        return;
+      }
+
+      onLogin(data.user);
+      justRegistered.current = true;
+      navigate("/");
+    } catch (err) {
+      setError(language === "ro" ? "Eroare de conexiune." : "Connection error.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -87,8 +122,10 @@ function Register({ darkMode, language, onLogin }) {
 
           {error && <p className="auth-error">{error}</p>}
 
-          <button type="submit" className="auth-btn">
-            {language === "ro" ? "Înregistrează-te" : "Register"}
+          <button type="submit" className="auth-btn" disabled={loading}>
+            {loading
+              ? (language === "ro" ? "Se înregistrează..." : "Registering...")
+              : (language === "ro" ? "Înregistrează-te" : "Register")}
           </button>
         </form>
 

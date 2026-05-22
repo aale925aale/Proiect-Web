@@ -1,22 +1,50 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import "./AuthPages.css";
 
-const MOCK_USER = { email: "test@happypaws.ro", password: "1234", name: "Alexandru" };
+const API = "http://localhost:5000/api";
 
-function Login({ darkMode, language, onLogin }) {
+function Login({ darkMode, language, onLogin, user }) {
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [error, setError]       = useState("");
+  const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
+  const justLoggedIn = useRef(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (user && !justLoggedIn.current) {
+      navigate(user.role === "admin" ? "/admin" : "/account", { replace: true });
+    }
+  }, [user]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (email === MOCK_USER.email && password === MOCK_USER.password) {
-      onLogin({ name: MOCK_USER.name, email: MOCK_USER.email });
-      navigate("/");
-    } else {
-      setError(language === "ro" ? "Email sau parolă incorecte." : "Incorrect email or password.");
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch(`${API}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include", // important pentru cookie de sesiune
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Eroare la autentificare.");
+        setLoading(false);
+        return;
+      }
+
+      onLogin(data.user);
+      justLoggedIn.current = true;
+      navigate(data.user.role === "admin" ? "/admin" : "/");
+    } catch (err) {
+      setError(language === "ro" ? "Eroare de conexiune." : "Connection error.");
+      setLoading(false);
     }
   };
 
@@ -58,8 +86,10 @@ function Login({ darkMode, language, onLogin }) {
 
           {error && <p className="auth-error">{error}</p>}
 
-          <button type="submit" className="auth-btn">
-            {language === "ro" ? "Conectează-te" : "Sign in"}
+          <button type="submit" className="auth-btn" disabled={loading}>
+            {loading
+              ? (language === "ro" ? "Se conectează..." : "Signing in...")
+              : (language === "ro" ? "Conectează-te" : "Sign in")}
           </button>
         </form>
 
@@ -68,9 +98,7 @@ function Login({ darkMode, language, onLogin }) {
           <Link to="/register">{language === "ro" ? "Înregistrează-te" : "Register"}</Link>
         </p>
 
-        <div className="auth-hint">
-          <span>Demo: <strong>test@happypaws.ro</strong> / <strong>1234</strong></span>
-        </div>
+
       </div>
     </div>
   );

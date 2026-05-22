@@ -1,27 +1,42 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+const API = "http://localhost:5000/api";
 
 function AdminMessages() {
-  const [messages, setMessages] = useState(
-    JSON.parse(localStorage.getItem("hp_messages") || "[]")
-  );
+  const [messages, setMessages] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [loading, setLoading]   = useState(true);
 
-  const markRead = (id) => {
-    const updated = messages.map(m => m.id === id ? { ...m, read: true } : m);
-    setMessages(updated);
-    localStorage.setItem("hp_messages", JSON.stringify(updated));
+  const loadMessages = () => {
+    fetch(`${API}/contact`, { credentials: "include" })
+      .then(r => r.json())
+      .then(data => { setMessages(Array.isArray(data) ? data : []); setLoading(false); })
+      .catch(() => setLoading(false));
   };
 
-  const remove = (id) => {
-    if (window.confirm("Ștergi mesajul?")) {
-      const updated = messages.filter(m => m.id !== id);
-      setMessages(updated);
-      localStorage.setItem("hp_messages", JSON.stringify(updated));
+  useEffect(() => { loadMessages(); }, []);
+
+  const markRead = async (id) => {
+    try {
+      await fetch(`${API}/contact/${id}/read`, { method: "PUT", credentials: "include" });
+      setMessages(prev => prev.map(m => m.id === id ? { ...m, is_read: 1 } : m));
+    } catch (err) {}
+  };
+
+  const remove = async (id) => {
+    if (!window.confirm("Ștergi mesajul?")) return;
+    try {
+      await fetch(`${API}/contact/${id}`, { method: "DELETE", credentials: "include" });
+      setMessages(prev => prev.filter(m => m.id !== id));
       if (selected?.id === id) setSelected(null);
+    } catch (err) {
+      alert("Eroare la ștergere.");
     }
   };
 
-  const unreadCount = messages.filter(m => !m.read).length;
+  const unreadCount = messages.filter(m => !m.is_read).length;
+
+  if (loading) return <div style={{ padding: 40, color: "#94a3b8" }}>⏳ Se încarcă mesajele...</div>;
 
   return (
     <div>
@@ -41,15 +56,19 @@ function AdminMessages() {
             {messages.map(m => (
               <div
                 key={m.id}
-                className={`message-item${m.read ? "" : " unread"}${selected?.id === m.id ? " active" : ""}`}
-                onClick={() => { setSelected(m); markRead(m.id); }}
+                className={`message-item${m.is_read ? "" : " unread"}${selected?.id === m.id ? " active" : ""}`}
+                onClick={() => { setSelected(m); if (!m.is_read) markRead(m.id); }}
               >
                 <div className="message-item-header">
                   <strong>{m.name}</strong>
-                  <span className="message-date">{m.date}</span>
+                  <span className="message-date">
+                    {m.created_at ? new Date(m.created_at).toLocaleDateString("ro-RO") : "—"}
+                  </span>
                 </div>
                 <p className="message-email">{m.email}</p>
-                <p className="message-preview">{m.message.slice(0, 60)}{m.message.length > 60 ? "..." : ""}</p>
+                <p className="message-preview">
+                  {m.message?.slice(0, 60)}{m.message?.length > 60 ? "..." : ""}
+                </p>
               </div>
             ))}
           </div>
@@ -61,7 +80,7 @@ function AdminMessages() {
                 <div className="message-detail-header">
                   <div>
                     <h3>{selected.name}</h3>
-                    <p>{selected.email} · {selected.date}</p>
+                    <p>{selected.email} · {selected.created_at ? new Date(selected.created_at).toLocaleDateString("ro-RO") : ""}</p>
                   </div>
                   <button className="adm-del-btn" onClick={() => remove(selected.id)}>
                     🗑️ Șterge

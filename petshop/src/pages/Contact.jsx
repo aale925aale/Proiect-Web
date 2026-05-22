@@ -1,31 +1,34 @@
 import { useState } from "react";
 import "./Contact.css";
 
+const API = "http://localhost:5000/api";
+
 function Contact({ darkMode, language }) {
   const [form, setForm]       = useState({ name: "", email: "", message: "" });
   const [sent, setSent]       = useState(false);
   const [loading, setLoading] = useState(false);
 
- const handleSubmit = (e) => {
-  e.preventDefault();
-  setLoading(true);
-  setTimeout(() => {
-    // Salvează mesajul în localStorage
-    const messages = JSON.parse(localStorage.getItem("hp_messages") || "[]");
-    const newMessage = {
-      id: Date.now(),
-      name: form.name,
-      email: form.email,
-      message: form.message,
-      date: new Date().toLocaleDateString("ro-RO"),
-      read: false,
-    };
-    localStorage.setItem("hp_messages", JSON.stringify([newMessage, ...messages]));
-    setSent(true);
-    setLoading(false);
-    setForm({ name: "", email: "", message: "" });
-  }, 1200);
-};
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error("Eroare server");
+      setSent(true);
+      setForm({ name: "", email: "", message: "" });
+    } catch (err) {
+      alert(language === "ro"
+        ? "Eroare la trimitere. Încearcă din nou."
+        : "Send error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className={`contact-page${darkMode ? " dark" : ""}`}>
@@ -58,7 +61,7 @@ function Contact({ darkMode, language }) {
                   <input
                     type="text"
                     value={form.name}
-                    onChange={e => setForm({...form, name: e.target.value})}
+                    onChange={e => setForm({ ...form, name: e.target.value })}
                     placeholder={language === "ro" ? "Ion Popescu" : "John Doe"}
                     required
                     className={darkMode ? "dark" : ""}
@@ -69,7 +72,7 @@ function Contact({ darkMode, language }) {
                   <input
                     type="email"
                     value={form.email}
-                    onChange={e => setForm({...form, email: e.target.value})}
+                    onChange={e => setForm({ ...form, email: e.target.value })}
                     placeholder="exemplu@email.ro"
                     required
                     className={darkMode ? "dark" : ""}
@@ -79,7 +82,7 @@ function Contact({ darkMode, language }) {
                   <label>{language === "ro" ? "Mesajul tău" : "Your message"}</label>
                   <textarea
                     value={form.message}
-                    onChange={e => setForm({...form, message: e.target.value})}
+                    onChange={e => setForm({ ...form, message: e.target.value })}
                     placeholder={language === "ro" ? "Scrie mesajul tău aici..." : "Write your message here..."}
                     rows={5}
                     required
