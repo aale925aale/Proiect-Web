@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import "./Footer.css";
 
-function Footer({ darkMode, language }) {
+function Footer({ darkMode, language, user }) {
   return (
     <footer className={`site-footer${darkMode ? " dark" : ""}`}>
       <div className="footer-container">
@@ -18,7 +18,7 @@ function Footer({ darkMode, language }) {
         <div className="footer-links">
           <Link to="/">{language === "ro" ? "Acasă" : "Home"}</Link>
           <Link to="/products">{language === "ro" ? "Catalog" : "Catalogue"}</Link>
-          <Link to="/login">{language === "ro" ? "Cont" : "Account"}</Link>
+          <Link to={user ? "/account" : "/login"}>{language === "ro" ? "Cont" : "Account"}</Link>
           <Link to="/contact">{language === "ro" ? "Contact" : "Contact"}</Link>
         </div>
 

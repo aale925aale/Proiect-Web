@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Checkout.css";
 
@@ -8,8 +8,19 @@ function Checkout({ darkMode, language, user, cart, clearCart }) {
   const navigate  = useNavigate();
   const [step, setStep] = useState(0);
 
-  const savedAddress = localStorage.getItem("hp_address") || "";
-  const [address, setAddress] = useState(savedAddress);
+  const [address, setAddress] = useState("");
+
+  useEffect(() => {
+    fetch("http://localhost:5000/api/users/profile", {
+      credentials: "include",
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.address) setAddress(data.address);
+      })
+      .catch(() => {});
+  }, []);
+
   const [card, setCard]       = useState({ name: "", number: "", expiry: "", cvv: "" });
   const [errors, setErrors]   = useState({});
 
@@ -34,29 +45,37 @@ function Checkout({ darkMode, language, user, cart, clearCart }) {
     return Object.keys(e).length === 0;
   };
 
-  const nextStep = () => {
-    if (step === 1 && !validateAddress()) return;
-    if (step === 2 && !validateCard())   return;
-    if (step === 2) {
-      // Salvează comanda în localStorage
-      const orders = JSON.parse(localStorage.getItem("hp_orders") || "[]");
-      const newOrder = {
-        id: Date.now(),
-        date: new Date().toLocaleDateString("ro-RO"),
-        address,
-        items: cart.map(i => ({
-          nameRO: i.nameRO,
-          nameEN: i.nameEN,
-          qty: i.qty,
-          price: i.price,
-        })),
-        total: cart.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2),
-      };
-      localStorage.setItem("hp_orders", JSON.stringify([newOrder, ...orders]));
-      clearCart();
+const nextStep = async () => {
+  if (step === 1 && !validateAddress()) return;
+  if (step === 2 && !validateCard()) return;
+  
+  if (step === 2) {
+    // Salvează comanda în DB
+    try {
+      await fetch("http://localhost:5000/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          total: cart.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2),
+          address,
+          items: cart.map(i => ({
+            id:      i.id,
+            nameRO:  i.name_ro || i.nameRO,
+            nameEN:  i.name_en || i.nameEN,
+            price:   i.price,
+            qty:     i.qty,
+          })),
+        }),
+      });
+    } catch (err) {
+      console.error("Eroare salvare comandă:", err);
     }
-    setStep(s => s + 1);
-  };
+    clearCart();
+  }
+  setStep(s => s + 1);
+};
+
   const formatCardNumber = (val) => {
     const digits = val.replace(/\D/g,"").slice(0,16);
     return digits.replace(/(.{4})/g,"$1 ").trim();
@@ -137,9 +156,9 @@ function Checkout({ darkMode, language, user, cart, clearCart }) {
               onChange={e => setAddress(e.target.value)}
             />
             {errors.address && <p className="co-error">{errors.address}</p>}
-            {savedAddress && (
-              <button className="co-autofill" onClick={() => setAddress(savedAddress)}>
-                📍 {language === "ro" ? "Folosește adresa din profil" : "Use address from profile"}
+            {user && address && (
+              <button className="co-autofill" onClick={() => {}}>
+                📍 {language === "ro" ? "Adresă din profil precompletată" : "Address pre-filled from profile"}
               </button>
             )}
             <div className="checkout-nav">

@@ -1,19 +1,19 @@
 import { useNavigate } from "react-router-dom";
-import { MOCK_PRODUCTS as DEFAULT_PRODUCTS, PROMOS as DEFAULT_PROMOS } from "../data/products";
 import { useRef, useState, useEffect } from "react";
 import "./Home.css";
 
 
 function Home({ darkMode, language }) {
 
-  const MOCK_PRODUCTS = JSON.parse(localStorage.getItem("hp_products")) || DEFAULT_PRODUCTS;
-  const PROMOS = JSON.parse(localStorage.getItem("hp_promos")) || DEFAULT_PROMOS;
+const [promoProducts, setPromoProducts] = useState([]);
 
-  const promoProducts = PROMOS.map(promo => {
-    const product = MOCK_PRODUCTS.find(p => p.id === promo.id);
-    if (!product) return null;
-    return { ...product, oldPrice: promo.oldPrice };
-  }).filter(Boolean);
+useEffect(() => {
+  fetch("http://localhost:5000/api/products/promos")
+    .then(r => r.json())
+    .then(data => setPromoProducts(Array.isArray(data) ? data : []))
+    .catch(() => setPromoProducts([]));
+}, []);
+
 
   const navigate = useNavigate();
 
@@ -161,36 +161,38 @@ function Home({ darkMode, language }) {
             )}
             <div className="promo-track" ref={trackRef} onScroll={checkScroll}>
               {promoProducts.map((product) => (
-                <div className="promo-slide" key={product.id}>
-                  <div
-                    className="promo-card shadow-sm"
-                    style={{ ...cardStyle, cursor: "pointer" }}
-                    onClick={() => product?.category && navigate(`/products/${product.category}`)}
-                  >
-                    <div className="promo-img-wrapper">
-                      <img
-                        src={product.image}
-                        className="card-img-top promo-img"
-                        alt={language === "ro" ? product.nameRO : product.nameEN}
-                      />
-                      <div className="promo-overlay">
-                        <p className="promo-description">
-                          {language === "ro" ? product.descriptionRO : product.descriptionEN}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="card-body text-center">
-                      <h5 className="card-title">
-                        {language === "ro" ? product.nameRO : product.nameEN}
-                      </h5>
-                      <p className="mb-1">
-                        <span className="old-price">{parseFloat(product.oldPrice).toFixed(2)} RON</span>
+              <div className="promo-slide" key={product.id}>
+                <div
+                  className="promo-card shadow-sm"
+                  style={{ ...cardStyle, cursor: "pointer" }}
+                  onClick={() => product?.category && navigate(`/products/${product.category}`)}
+                >
+                  <div className="promo-img-wrapper">
+                    <img
+                      src={product.image}
+                      className="card-img-top promo-img"
+                      alt={language === "ro" ? product.name_ro : product.name_en}
+                    />
+                    <div className="promo-overlay">
+                      <p className="promo-description">
+                        {language === "ro" ? product.description_ro : product.description_en}
                       </p>
-                      <p className="fw-bold new-price">{parseFloat(product.price).toFixed(2)} RON</p>
                     </div>
                   </div>
+                  <div className="card-body text-center">
+                    <h5 className="card-title">
+                      {language === "ro" ? product.name_ro : product.name_en}
+                    </h5>
+                    {product.old_price && (
+                      <p className="mb-1">
+                        <span className="old-price">{parseFloat(product.old_price).toFixed(2)} RON</span>
+                      </p>
+                    )}
+                    <p className="fw-bold new-price">{parseFloat(product.price).toFixed(2)} RON</p>
+                  </div>
                 </div>
-              ))}
+              </div>
+            ))}
             </div>
             {canScrollRight && (
               <button className="promo-arrow promo-arrow--right" onClick={() => scrollPromo("next")}>›</button>

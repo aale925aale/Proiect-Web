@@ -1,41 +1,55 @@
 import { useState, useEffect } from "react";
 import "./ReviewModal.css";
 
-function ReviewModal({ product, user, language, darkMode, onClose }) {
-  const [rating, setRating]   = useState(0);
-  const [hovered, setHovered] = useState(0);
-  const [comment, setComment] = useState("");
+const API = "http://localhost:5000/api";
+
+function ReviewModal({ product, user, language, darkMode, onClose, onReviewSaved }) {
+  const [rating, setRating]     = useState(0);
+  const [hovered, setHovered]   = useState(0);
+  const [comment, setComment]   = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [existing, setExisting] = useState(null); // recenzia existentă din DB
 
-  // Verifică dacă userul a mai lăsat deja recenzie
-  const existing = JSON.parse(localStorage.getItem("hp_reviews") || "[]")
-    .find(r => r.productId === product.id && r.userEmail === user?.email);
-
+  // Încarcă recenzia existentă a userului pentru acest produs
   useEffect(() => {
-    if (existing) {
-      setRating(existing.rating);
-      setComment(existing.comment);
+    if (!user || !product?.id) return;
+    fetch(`${API}/reviews/${product.id}`, { credentials: "include" })
+      .then(r => r.json())
+      .then(data => {
+        if (!Array.isArray(data)) return;
+        // Găsește recenzia userului curent
+        const mine = data.find(r => r.user_name === user.name || r.nickname === user.nickname);
+        if (mine) {
+          setExisting(mine);
+          setRating(mine.rating);
+          setComment(mine.comment || "");
+        }
+      })
+      .catch(() => {});
+  }, [product?.id, user]);
+
+  const handleSubmit = async () => {
+    if (!rating || !user) return;
+    try {
+      const res = await fetch(`${API}/reviews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          product_id: product.id,
+          rating,
+          comment,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Eroare server");
+
+      setSubmitted(true);
+      if (onReviewSaved) onReviewSaved(); // reîncarcă recenziile în ProductCard
+      setTimeout(onClose, 1500);
+    } catch (err) {
+      console.error("Eroare salvare recenzie:", err);
     }
-  }, []);
-
-  const handleSubmit = () => {
-    if (!rating) return;
-    const all = JSON.parse(localStorage.getItem("hp_reviews") || "[]")
-      .filter(r => !(r.productId === product.id && r.userEmail === user.email));
-
-    const newReview = {
-      productId:   product.id,
-      productName: language === "ro" ? product.nameRO : product.nameEN,
-      userEmail:   user.email,
-      userName:    localStorage.getItem("hp_nickname") || user.name,
-      rating,
-      comment,
-      date: new Date().toLocaleDateString("ro-RO"),
-    };
-
-    localStorage.setItem("hp_reviews", JSON.stringify([...all, newReview]));
-    setSubmitted(true);
-    setTimeout(onClose, 1500);
   };
 
   const productName = language === "ro" ? product.nameRO : product.nameEN;
@@ -61,7 +75,7 @@ function ReviewModal({ product, user, language, darkMode, onClose }) {
           <>
             {/* STELE */}
             <div className="star-picker">
-              {[1,2,3,4,5].map(s => (
+              {[1, 2, 3, 4, 5].map(s => (
                 <span
                   key={s}
                   className={`star${s <= (hovered || rating) ? " active" : ""}`}
@@ -72,11 +86,11 @@ function ReviewModal({ product, user, language, darkMode, onClose }) {
               ))}
             </div>
             <p className="star-label">
-              {rating === 1 ? (language === "ro" ? "Slab" : "Poor") :
-               rating === 2 ? (language === "ro" ? "Acceptabil" : "Fair") :
-               rating === 3 ? (language === "ro" ? "Bun" : "Good") :
+              {rating === 1 ? (language === "ro" ? "Slab"       : "Poor")      :
+               rating === 2 ? (language === "ro" ? "Acceptabil" : "Fair")      :
+               rating === 3 ? (language === "ro" ? "Bun"        : "Good")      :
                rating === 4 ? (language === "ro" ? "Foarte bun" : "Very good") :
-               rating === 5 ? (language === "ro" ? "Excelent!" : "Excellent!") : ""}
+               rating === 5 ? (language === "ro" ? "Excelent!"  : "Excellent!") : ""}
             </p>
 
             {/* COMENTARIU */}
@@ -103,7 +117,7 @@ function ReviewModal({ product, user, language, darkMode, onClose }) {
             >
               {existing
                 ? (language === "ro" ? "Actualizează recenzia" : "Update review")
-                : (language === "ro" ? "Trimite recenzia" : "Submit review")}
+                : (language === "ro" ? "Trimite recenzia"      : "Submit review")}
             </button>
           </>
         )}

@@ -1,11 +1,16 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { FaUser, FaShoppingCart, FaBookOpen, FaPhone } from "react-icons/fa";
 import "./Header.css";
 
 function Header({ darkMode, toggleDarkMode, language, toggleLanguage, user, onLogout, cartCount, onCartClick }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (user?.role === "admin") navigate("/admin");
+  }, [user]);
 
   return (
     <>
@@ -34,17 +39,14 @@ function Header({ darkMode, toggleDarkMode, language, toggleLanguage, user, onLo
                     <Link to="/account" onClick={() => setDropdownOpen(false)}>
                       {language === "ro" ? "Profilul meu" : "My profile"}
                     </Link>
-                    {/* DARK MODE */}
                     <button onClick={toggleDarkMode}>
                       {darkMode
-                        ? (language === "ro" ? "☀️ Mod luminos" : "☀️ Light mode")
+                        ? (language === "ro" ? "☀️ Mod luminos"   : "☀️ Light mode")
                         : (language === "ro" ? "🌙 Mod întunecat" : "🌙 Dark mode")}
                     </button>
-                    {/* LIMBĂ */}
                     <button onClick={toggleLanguage}>
                       🌐 {language === "ro" ? "Switch to English" : "Schimbă în Română"}
                     </button>
-                    {/* LOGOUT */}
                     <button
                       className="dropdown-logout"
                       onClick={() => { setShowLogoutConfirm(true); setDropdownOpen(false); }}
@@ -64,13 +66,11 @@ function Header({ darkMode, toggleDarkMode, language, toggleLanguage, user, onLo
                     <Link to="/login" onClick={() => setDropdownOpen(false)}>
                       {language === "ro" ? "Conectează-te" : "Sign in"}
                     </Link>
-                    {/* DARK MODE */}
                     <button onClick={toggleDarkMode}>
                       {darkMode
-                        ? (language === "ro" ? "☀️ Mod luminos" : "☀️ Light mode")
+                        ? (language === "ro" ? "☀️ Mod luminos"   : "☀️ Light mode")
                         : (language === "ro" ? "🌙 Mod întunecat" : "🌙 Dark mode")}
                     </button>
-                    {/* LIMBĂ */}
                     <button onClick={toggleLanguage}>
                       🌐 {language === "ro" ? "Switch to English" : "Schimbă în Română"}
                     </button>

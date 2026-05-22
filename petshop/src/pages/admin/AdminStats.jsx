@@ -1,25 +1,53 @@
-import { useState } from "react";
-import { MOCK_PRODUCTS as DEFAULT_PRODUCTS } from "../../data/products";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid, Legend, PieChart, Pie, Cell } from "recharts";
+import { useState, useEffect, useCallback } from "react";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  LineChart, Line, CartesianGrid, Legend,
+  PieChart, Pie, Cell
+} from "recharts";
+
+const API = "http://localhost:5000/api";
 const COLORS = ["#6366f1", "#10b981", "#f59e0b", "#f87171", "#60a5fa"];
 
 function AdminStats() {
-  const MOCK_PRODUCTS = JSON.parse(localStorage.getItem("hp_products")) || DEFAULT_PRODUCTS;
-  const reviews = JSON.parse(localStorage.getItem("hp_reviews") || "[]");
-  const orders = Object.keys(localStorage)
-    .filter(k => k.startsWith("hp_orders"))
-    .flatMap(k => {
-      try { return JSON.parse(localStorage.getItem(k) || "[]"); }
-      catch { return []; }
-    });
-  const [period, setPeriod] = useState("all");
+  const [products, setProducts]   = useState([]);
+  const [orders, setOrders]       = useState([]);
+  const [reviews, setReviews]     = useState([]);
+  const [messages, setMessages]   = useState([]);
+  const [period, setPeriod]       = useState("all");
+  const [loading, setLoading]     = useState(true);
+  const [lastRefresh, setLastRefresh] = useState(new Date());
 
-  const rated = MOCK_PRODUCTS.map(p => {
-    const r = reviews.filter(r => r.productId === p.id);
-    const avg = r.length ? (r.reduce((s, x) => s + x.rating, 0) / r.length).toFixed(1) : null;
-    return { ...p, avg, reviewCount: r.length };
-  }).filter(p => p.avg).sort((a, b) => b.avg - a.avg);
+  const loadData = useCallback(() => {
+    setLoading(true);
+    Promise.all([
+      fetch(`${API}/products`,    { credentials: "include" }).then(r => r.json()),
+      fetch(`${API}/orders/all`,  { credentials: "include" }).then(r => r.json()),
+      fetch(`${API}/reviews/all`, { credentials: "include" }).then(r => r.json()).catch(() => []),
+      fetch(`${API}/contact`,     { credentials: "include" }).then(r => r.json()).catch(() => []),
+    ]).then(([p, o, r, m]) => {
+      setProducts(Array.isArray(p) ? p : []);
+      setOrders(Array.isArray(o) ? o : []);
+      setReviews(Array.isArray(r) ? r : []);
+      setMessages(Array.isArray(m) ? m : []);
+      setLastRefresh(new Date());
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, []);
 
+  useEffect(() => { loadData(); }, [loadData]);
+
+  if (loading) return <div style={{ padding: 40, color: "#94a3b8" }}>⏳ Se încarcă statisticile...</div>;
+
+  // Comenzi active (pending + preparing)
+  const activeOrders = orders.filter(o => o.status === "pending" || o.status === "preparing");
+
+  // Mesaje necitite
+  const unreadMessages = messages.filter(m => !m.is_read).length;
+
+  // Venituri totale
+  const totalRevenue = orders.reduce((s, o) => s + parseFloat(o.total || 0), 0);
+
+  // Cele mai vândute produse
   const soldMap = {};
   orders.forEach(order => {
     order.items?.forEach(item => {
@@ -29,8 +57,25 @@ function AdminStats() {
   const bestSellersData = Object.entries(soldMap)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([name, qty]) => ({ name: name.length > 15 ? name.slice(0, 15) + "…" : name, qty }));
+    .map(([name, qty]) => ({
+      name: name.length > 15 ? name.slice(0, 15) + "…" : name,
+      qty
+    }));
 
+  // Vânzări pe categorii
+  const catMap = {};
+  orders.forEach(order => {
+    order.items?.forEach(item => {
+      const product = products.find(p => (p.name_ro || p.nameRO) === item.nameRO);
+      if (product) {
+        const cat = product.category || "Altele";
+        catMap[cat] = (catMap[cat] || 0) + item.qty;
+      }
+    });
+  });
+  const categoryData = Object.entries(catMap).map(([name, value]) => ({ name, value }));
+
+  // Venituri pe luni
   const monthMap = {};
   orders.forEach(order => {
     if (!order.date) return;
@@ -41,16 +86,6 @@ function AdminStats() {
   const profitData = Object.entries(monthMap)
     .sort()
     .map(([luna, total]) => ({ luna, total: parseFloat(total.toFixed(2)) }));
-
-  const catMap = {};
-  orders.forEach(order => {
-    order.items?.forEach(item => {
-      const product = MOCK_PRODUCTS.find(p => p.nameRO === item.nameRO);
-      if (product) catMap[product.category] = (catMap[product.category] || 0) + item.qty;
-    });
-  });
-  const categoryData = Object.entries(catMap).map(([cat, qty]) => ({ name: cat, value: qty }));
-  const totalRevenue = orders.reduce((s, o) => s + parseFloat(o.total || 0), 0);
 
   // Filtrare după perioadă
   const filteredProfitData = (() => {
@@ -76,29 +111,63 @@ function AdminStats() {
     }, []).sort((a, b) => a.luna.localeCompare(b.luna));
   })();
 
+  // Cele mai apreciate produse
+  const ratingMap = {};
+  reviews.forEach(r => {
+    if (!ratingMap[r.product_id]) ratingMap[r.product_id] = { sum: 0, count: 0, name: r.product_name };
+    ratingMap[r.product_id].sum += r.rating;
+    ratingMap[r.product_id].count += 1;
+  });
+  const rated = Object.entries(ratingMap)
+    .map(([id, { sum, count, name }]) => ({
+      id, name, avg: (sum / count).toFixed(1), reviewCount: count
+    }))
+    .sort((a, b) => b.avg - a.avg)
+    .slice(0, 5);
+
   return (
     <div>
+      {/* HEADER CU REFRESH */}
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12, marginBottom: 16 }}>
+        <span style={{ color: "#64748b", fontSize: "0.8rem" }}>
+          Actualizat: {lastRefresh.toLocaleTimeString("ro-RO")}
+        </span>
+        <button onClick={loadData} style={{
+          padding: "6px 16px", background: "#6366f1", color: "#fff",
+          border: "none", borderRadius: 8, cursor: "pointer",
+          fontSize: "0.85rem", fontWeight: 600,
+        }}>
+          🔄 Reîmprospătează
+        </button>
+      </div>
+
       {/* CARDURI SUMAR */}
       <div className="stats-cards">
         <div className="stat-card">
           <span className="stat-icon">📦</span>
           <div>
-            <p className="stat-value">{MOCK_PRODUCTS.length}</p>
+            <p className="stat-value">{products.length}</p>
             <p className="stat-label">Produse</p>
           </div>
         </div>
         <div className="stat-card">
           <span className="stat-icon">🛒</span>
           <div>
-            <p className="stat-value">{orders.length}</p>
-            <p className="stat-label">Comenzi</p>
+            <p className="stat-value">{activeOrders.length}</p>
+            <p className="stat-label">Comenzi active</p>
+            <p style={{ fontSize: "0.72rem", color: "#64748b", margin: 0 }}>pending + în pregătire</p>
           </div>
         </div>
         <div className="stat-card">
-          <span className="stat-icon">⭐</span>
+          <span className="stat-icon">✉️</span>
           <div>
-            <p className="stat-value">{reviews.length}</p>
-            <p className="stat-label">Recenzii</p>
+            <p className="stat-value" style={{ color: unreadMessages > 0 ? "#f59e0b" : "inherit" }}>
+              {unreadMessages}
+            </p>
+            <p className="stat-label">Mesaje necitite</p>
+            <p style={{ fontSize: "0.72rem", color: "#64748b", margin: 0 }}>
+              {messages.length} total
+            </p>
           </div>
         </div>
         <div className="stat-card">
@@ -110,7 +179,7 @@ function AdminStats() {
         </div>
       </div>
 
-      {/* GRAFICE RÂ ND 1 */}
+      {/* GRAFICE RÂND 1 */}
       <div className="charts-row">
         <div className="chart-box">
           <h3>🔥 Cele mai vândute produse</h3>
@@ -150,7 +219,7 @@ function AdminStats() {
         </div>
       </div>
 
-      {/* LINE CHART CU FILTRE */}
+      {/* LINE CHART */}
       <div className="chart-box chart-box--full">
         <div className="chart-header">
           <h3>📈 Venituri pe luni</h3>
@@ -161,17 +230,13 @@ function AdminStats() {
               { key: "year",  label: "12 luni"    },
               { key: "all",   label: "Tot timpul" },
             ].map(p => (
-              <button
-                key={p.key}
-                className={`period-btn${period === p.key ? " active" : ""}`}
-                onClick={() => setPeriod(p.key)}
-              >
+              <button key={p.key} className={`period-btn${period === p.key ? " active" : ""}`}
+                onClick={() => setPeriod(p.key)}>
                 {p.label}
               </button>
             ))}
           </div>
         </div>
-
         {filteredProfitData.length === 0 ? (
           <p className="no-data">Nicio comandă în perioada selectată.</p>
         ) : (
@@ -198,7 +263,7 @@ function AdminStats() {
             rated.map((p, i) => (
               <div key={p.id} className="stats-row">
                 <span className="stats-rank">#{i + 1}</span>
-                <span className="stats-name">{p.nameRO}</span>
+                <span className="stats-name">{p.name}</span>
                 <span className="stats-val">⭐ {p.avg} ({p.reviewCount})</span>
               </div>
             ))

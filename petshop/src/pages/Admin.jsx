@@ -4,24 +4,26 @@ import AdminProducts from "./admin/AdminProducts";
 import AdminUsers    from "./admin/AdminUsers";
 import AdminReviews  from "./admin/AdminReviews";
 import AdminStats    from "./admin/AdminStats";
-import "./Admin.css";
 import AdminMessages from "./admin/AdminMessages";
+import AdminOrders   from "./admin/AdminOrders";
+import "./Admin.css";
 
 const MENU = [
   { key: "stats",    icon: "📊", label: "Dashboard"  },
   { key: "products", icon: "📦", label: "Produse"     },
+  { key: "orders",   icon: "🛒", label: "Comenzi"     },
   { key: "users",    icon: "👥", label: "Utilizatori" },
   { key: "reviews",  icon: "⭐", label: "Recenzii"    },
   { key: "messages", icon: "✉️", label: "Mesaje"      },
 ];
 
-function Admin({ onAdminLogout }) {
+function Admin({ onAdminLogout, user }) {
   const [section, setSection] = useState("stats");
   const navigate = useNavigate();
 
   const handleLogout = () => {
     onAdminLogout();
-    navigate("/admin-login");
+    navigate("/");
   };
 
   return (
@@ -50,7 +52,7 @@ function Admin({ onAdminLogout }) {
         </nav>
 
         <div className="admin-sidebar-footer">
-          <button className="admin-back-btn" onClick={() => navigate("/")}>
+          <button className="admin-back-btn" onClick={async () => { try { await fetch('http://localhost:5000/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch(e){} onAdminLogout(); navigate('/'); }}>
             ← Înapoi la site
           </button>
           <button className="admin-logout-btn" onClick={handleLogout}>
@@ -70,11 +72,17 @@ function Admin({ onAdminLogout }) {
         </div>
 
         <div className="admin-content">
-          {section === "stats"    && <AdminStats />}
-          {section === "products" && <AdminProducts />}
-          {section === "users"    && <AdminUsers />}
-          {section === "reviews"  && <AdminReviews />}
-          {section === "messages" && <AdminMessages />}
+          {/* 
+            Folosim style display în loc de unmount (&&)
+            ca să păstrăm state-ul componentelor între tab-uri
+            (ex: mesajul selectat în inbox nu dispare când schimbi tab-ul)
+          */}
+          <div style={{ display: section === "stats"    ? "block" : "none" }}><AdminStats /></div>
+          <div style={{ display: section === "products" ? "block" : "none" }}><AdminProducts /></div>
+          <div style={{ display: section === "orders"   ? "block" : "none" }}><AdminOrders /></div>
+          <div style={{ display: section === "users"    ? "block" : "none" }}><AdminUsers /></div>
+          <div style={{ display: section === "reviews"  ? "block" : "none" }}><AdminReviews /></div>
+          <div style={{ display: section === "messages" ? "block" : "none" }}><AdminMessages /></div>
         </div>
       </main>
     </div>

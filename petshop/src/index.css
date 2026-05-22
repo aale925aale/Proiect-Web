@@ -2,6 +2,22 @@ body {
   margin: 0;
   font-family: Arial, sans-serif;
   transition: background-color 0.3s ease, color 0.3s ease;
+  cursor: default !important;
+  user-select: none;
+}
+
+*, *::before, *::after {
+  cursor: default !important;
+  user-select: none;
+}
+
+a, button, [role="button"], select {
+  cursor: pointer !important;
+}
+
+input, textarea {
+  cursor: text !important;
+  user-select: text;
 }
 
 .app {
